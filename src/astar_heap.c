@@ -39,6 +39,69 @@ void pos_vide(conf m , int *iv, int *jv);
 double estimation( struct noeud *e );
 double fonc_h( conf mat );		// la fonction d'estimation: nb de jeton mal places
 
+typedef struct {
+    struct noeud **nodes;
+    int size;
+    int capacity;
+} NodePool;
+
+NodePool pool;
+void node_pool_init(NodePool *pool)
+{
+    pool->capacity = 1000;
+    pool->size = 0;
+    pool->nodes = malloc(pool->capacity * sizeof(struct noeud *));
+
+    if (pool->nodes == NULL) {
+        fprintf(stderr, "Node pool allocation failed.\n");
+        exit(EXIT_FAILURE);
+    }
+}
+
+struct noeud *node_pool_create(NodePool *pool)
+{
+    struct noeud *node = malloc(sizeof(struct noeud));
+
+    if (node == NULL) {
+        fprintf(stderr, "Node allocation failed.\n");
+        exit(EXIT_FAILURE);
+    }
+
+    if (pool->size == pool->capacity) {
+        int new_capacity = pool->capacity * 2;
+
+        struct noeud **new_nodes =
+            realloc(pool->nodes,
+                    new_capacity * sizeof(struct noeud *));
+
+        if (new_nodes == NULL) {
+            free(node);
+            fprintf(stderr, "Node pool reallocation failed.\n");
+            exit(EXIT_FAILURE);
+        }
+
+        pool->nodes = new_nodes;
+        pool->capacity = new_capacity;
+    }
+
+    pool->nodes[pool->size++] = node;
+
+    return node;
+}
+
+void node_pool_free(NodePool *pool)
+{
+    for (int i = 0; i < pool->size; i++) {
+        free(pool->nodes[i]);
+    }
+
+    free(pool->nodes);
+
+    pool->nodes = NULL;
+    pool->size = 0;
+    pool->capacity = 0;
+}
+
 
 /* configuration solution (but)
             | a | b | c | d |
@@ -101,7 +164,8 @@ int main( int argc, char *argv[] )
 
     int i,j , pf;
     
-    p = malloc( sizeof(struct noeud) );
+    node_pool_init(&pool);
+     p = node_pool_create(&pool);
 
     for (i=0; i<4; i++)
         for( j=0; j<4; j++ )
@@ -113,6 +177,8 @@ int main( int argc, char *argv[] )
 
     // recherche d'une solution optimale avec A* ...'
     A_star( p ); 
+    node_pool_free(&pool);
+
     
     return 0;
  
@@ -151,7 +217,7 @@ void A_star(struct noeud *rac)
          // generer les differents deplacements possible (max 4 depl)
 	     k = 0;
          if (iv > 0) {  // du haut vers le bas
-             v[k] = malloc( sizeof(struct noeud) );
+             v[k] = node_pool_create(&pool);
              for (i=0; i<4; i++)
                  for (j=0; j<4; j++)
                      v[k]->m[i][j] = e->m[i][j];
@@ -163,7 +229,7 @@ void A_star(struct noeud *rac)
          }
 
          if (iv < 4-1) {  // du bas vers le haut
-             v[k] = malloc( sizeof(struct noeud) );
+             v[k] = node_pool_create(&pool);
              for (i=0; i<4; i++)
                  for (j=0; j<4; j++)
                      v[k]->m[i][j] = e->m[i][j];
@@ -175,7 +241,7 @@ void A_star(struct noeud *rac)
          }
 
          if (jv > 0) {  // de la gauche vers la droite
-             v[k] = malloc( sizeof(struct noeud) );
+             v[k] = node_pool_create(&pool);
              for (i=0; i<4; i++)
                  for (j=0; j<4; j++)
                      v[k]->m[i][j] = e->m[i][j];
@@ -187,7 +253,7 @@ void A_star(struct noeud *rac)
          }
 
          if (jv < 4-1) {  // de la droite vers la gauche
-             v[k] = malloc( sizeof(struct noeud) );
+             v[k] = node_pool_create(&pool);
              for (i=0; i<4; i++)
                  for (j=0; j<4; j++)
                      v[k]->m[i][j] = e->m[i][j];
@@ -210,7 +276,7 @@ for (j = 0; j < k; j++) {
         heap_insert(&f, v[j]);
     }
     else {
-        free(v[j]);
+        // Node will be freed later by node_pool_free()
     }
 }
 	      

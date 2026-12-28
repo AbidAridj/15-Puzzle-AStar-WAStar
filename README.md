@@ -1,64 +1,75 @@
-# 15-Puzzle Solver — A* and Weighted A*
+# 15-Puzzle Solver: A* and Weighted A*
 
-## Project Overview
+A C implementation of **A\*** and **Weighted A\*** (WA\*) for the 4×4 sliding puzzle, comparing priority queue implementations, heuristics and the effect of the weight `p`.
 
-This project implements search algorithms to solve the **15-Puzzle**, a sliding puzzle played on a 4×4 grid. The objective is to reach the goal configuration by moving the empty cell (`0`) and rearranging the numbered tiles.
+Practical assignment, TPRO 2CS, ESI (subject by Hidouci & Hadim).
 
-The project focuses on implementing and comparing:
+## Contents
 
-- **A\*** search.
-- **Weighted A\*** search.
-- Heuristic evaluation.
-- Priority queue implementations and search performance.
+- [Features](#features)
+- [Repository structure](#repository-structure)
+- [Build and run](#build-and-run)
+- [Algorithms](#algorithms)
+- [Experimental results](#experimental-results)
+- [Team](#team)
 
-The original source code provided for the practical assignment is preserved in the `original/` directory. All development and modifications are made in `src/`.
+## Features
 
-## Repository Structure
+- Priority queue implemented as a **binary min-heap**, compared with a naive array.
+- Three admissible heuristics: misplaced tiles, Manhattan distance, Manhattan with linear conflicts.
+- **A\*** (`p = 1`) and **WA\*** (`p > 1`) in a single solver.
+- Hash table of visited states, so a state is expanded again only if a shorter path reaches it.
+- Automated experiments exported to CSV.
+
+## Repository structure
 
 ```text
 15-Puzzle-AStar-WAStar/
-│
-├── original/
-│   ├── taquin15_original.c
-│   └── taquin15_example.txt
-│
+├── original/              # Source code provided with the assignment (unchanged)
 ├── src/
-│   ├── astar_heap.c
-│   ├── min_heap.c
-│   ├── min_heap.h
-│   └── node.h
-│
+│   ├── node.h             # Search node structure
+│   ├── min_heap.h/.c      # Binary min-heap
+│   ├── astar_heap.c       # Original A* using the min-heap
+│   ├── heuristics.h/.c    # Heuristic functions
+│   ├── solver.h/.c        # A* / WA* solver with metrics
+│   └── experiments.c      # Benchmark program
 ├── tests/
-│   └── test_heap.c
-│
+│   └── test_heap.c        # Min-heap test
 ├── results/
-├── docs/
-├── .gitignore
+│   └── results.csv        # Benchmark output
 └── README.md
 ```
 
-## Requirements
+## Build and run
 
-- GCC compiler
-- Windows PowerShell or another terminal
-- Git (optional, for version control)
+**Requirement:** GCC. Run all commands from the project root. The commands below use Windows PowerShell.
 
-## Compilation and Execution
-
-Run the following commands from the project root directory.
-
-### 1. Test the Min-Heap
-
-Compile the heap test:
+### Benchmarks
 
 ```powershell
-gcc -Wall -Wextra -o tests\test_heap.exe tests\test_heap.c src\min_heap.c
+mkdir results -Force
+gcc -O2 -Wall -Wextra -o experiments.exe src\experiments.c src\solver.c src\heuristics.c src\min_heap.c
+.\experiments.exe
 ```
 
-Run it:
+The results are written to `results/results.csv`.
+
+> The full run takes several minutes, mostly because of the naive queue on large instances. For a quick run, set `LIMITE_NAIF` to `20000L` in `src/experiments.c` and rebuild.
+
+### Single A* run
 
 ```powershell
-.\tests\test_heap.exe
+gcc -O2 -Wall -Wextra -o astar_heap.exe src\astar_heap.c src\min_heap.c
+.\astar_heap.exe
+```
+
+Prints the solution path for `init1` (cost: 18).
+
+### Min-heap test
+
+```powershell
+gcc -Wall -Wextra -o test_heap.exe tests\test_heap.c src\min_heap.c
+.\test_heap.exe
 ```
 
 Expected output:
@@ -68,86 +79,70 @@ Extraction order:
 3 7 10 12 18
 ```
 
-This test verifies that elements are extracted in ascending order of their priority (`cout`).
+On Linux or macOS, use `/` in paths and `./` to run the programs.
 
-### 2. Run A* with the Min-Heap
+## Algorithms
 
-Compile the solver:
+Nodes are ordered by `f(n) = g(n) + p × h(n)`, where `g` is the number of moves from the start and `h` the estimated number of moves to the goal.
 
-```powershell
-gcc -Wall -Wextra -g -o src\astar_heap.exe src\astar_heap.c src\min_heap.c
-```
-
-Run the program:
-
-```powershell
-.\src\astar_heap.exe
-```
-
-The program displays the solution path and its total cost.
-
-For the current test configuration, the solution cost is:
-
-```text
-Cout = 18
-```
-
-## Min-Heap Implementation
-
-The priority queue used by the modified A* implementation is a **binary min-heap**.
-
-Each node is ordered according to its `cout` value. The node with the smallest priority is always located at the root of the heap.
-
-The implementation provides the following operations:
-
-| Operation | Description | Complexity |
-|---|---|---|
-| `heap_init` | Initializes the heap | O(1) |
-| `heap_insert` | Inserts a node and restores heap order | O(log n) |
-| `heap_extract_min` | Removes and returns the node with minimum priority | O(log n) |
-| `heap_is_empty` | Checks whether the heap is empty | O(1) |
-| `heap_free` | Releases the heap's internal array | O(1) |
-
-The heap uses dynamic resizing: its capacity doubles when it becomes full.
-
-### Node Representation
-
-The shared node structure is defined in `src/node.h`.
-
-Each search node contains:
-
-- `m`: the puzzle configuration.
-- `g`: the cost from the initial state.
-- `h`: the heuristic value.
-- `cout`: the priority used by the search.
-- `pere`: a pointer to the parent node, used to reconstruct the solution path.
-
-### Memory Management
-
-The A* implementation uses a `NodePool` to keep track of allocated search nodes.
-
-This allows the program to release all allocated nodes after the search and solution display are completed, including nodes that were not selected for expansion.
-
-## Current Implementation Status
-
-| Component | Status |
+| Heuristic | Description |
 |---|---|
-| Original source preservation | Completed |
-| Binary Min-Heap | Implemented and tested |
-| A* integration with Min-Heap | Implemented |
-| Node memory management | Implemented |
-| Manhattan heuristic | To be completed / verified |
-| Weighted A* | To be completed / verified |
-| Algorithm comparison and performance evaluation | To be completed |
+| Misplaced tiles | Number of tiles not in their goal position |
+| Manhattan | Sum of the horizontal and vertical distances of each tile to its goal |
+| Linear conflicts | Manhattan, plus 2 moves for each tile that must leave its goal row or column to let another pass |
 
-## Notes
+With an admissible heuristic, A\* returns an optimal solution. WA\* gives up this guarantee, but its solution costs at most `p` times the optimal one.
 
-- Do not modify the professor's original source file in `original/`.
-- Implementations and experiments should be kept in `src/`.
-- Heap-specific tests should be placed in `tests/`.
-- Performance results should be recorded in `results/`.
-- Update this README as the remaining components are implemented and tested.
+| Priority queue | Insertion | Extraction of the minimum |
+|---|---|---|
+| Naive array | O(1) | O(n) |
+| Binary min-heap | O(log n) | O(log n) |
 
-## Team Project
+## Experimental results
 
-This repository is developed as part of a practical assignment on heuristic search algorithms for the 15-Puzzle problem.
+`C50`, `C60` and `C80` are configurations obtained with 50, 60 and 80 random moves from the goal. Times depend on the machine. Each run is limited to 2,000,000 expanded nodes.
+
+### Min-heap vs naive queue (linear conflicts, p = 1)
+
+| Instance | Cost | Heap (s) | Naive (s) |
+|---|---|---|---|
+| init2 | 31 | 0.005 | 0.021 |
+| C80 | 38 | 0.013 | 0.249 |
+| C50 | 42 | 0.368 | 83.042 |
+| C60 | 42 | 0.540 | 150.716 |
+
+The two queues break ties differently, so their numbers of expanded nodes are not identical.
+
+### Heuristics: expanded nodes (heap, p = 1)
+
+| Instance | Misplaced tiles | Manhattan | Linear conflicts |
+|---|---|---|---|
+| init1 | 1,511 | 177 | 77 |
+| init2 | 1,129,962 | 2,200 | 1,916 |
+| C80 | limit reached | 10,009 | 4,230 |
+| C50 | limit reached | 296,218 | 99,889 |
+| C60 | limit reached | 726,434 | 146,230 |
+
+### Effect of the weight p (instance C60, Manhattan)
+
+| p | Cost | Expanded nodes | Time (s) |
+|---|---|---|---|
+| 1.0 | 42 | 726,434 | 3.006 |
+| 1.2 | 42 | 200,934 | 0.772 |
+| 1.5 | 46 | 74,964 | 0.355 |
+| 2.0 | 46 | 21,909 | 0.079 |
+| 3.0 | 52 | 945 | 0.008 |
+| 5.0 | 78 | 2,513 | < 0.001 |
+
+### Conclusions
+
+- The min-heap is essential when the frontier becomes large.
+- More informed heuristics greatly reduce the number of expanded nodes.
+- A larger `p` generally speeds up the search at the price of longer solutions, although not monotonically.
+
+## Team
+
+| Member | Contribution |
+|---|---|
+| Member 1 | Min-heap, integration into A\*, memory management, heap test |
+| Member 2 | Heuristics, WA\*, visited-state table, experiments and analysis |
